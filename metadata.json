@@ -1,0 +1,6 @@
+{
+  "name": "Infinite Adventure",
+  "description": "An infinite choose-your-own-adventure engine with real-time story generation, consistent AI image visualization, and dynamic sidebar quest tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
