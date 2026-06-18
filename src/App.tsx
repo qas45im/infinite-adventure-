@@ -10,12 +10,16 @@ import {
   HelpCircle,
   BookOpen,
   Compass,
-  Layers
+  Layers,
+  Heart,
+  Coins as CoinsIcon,
+  Gamepad
 } from "lucide-react";
 import GameSetup from "./components/GameSetup";
 import SidebarTracker from "./components/SidebarTracker";
 import CompanionChat from "./components/CompanionChat";
 import { AdventureState, StateHistoryItem, SavedCheckpoint, CharacterAttributes } from "./types";
+import { playCoinSound, playJumpSound, playPowerupSound, playHitSound, playSuccessSound, playBuzzerSound } from "./utils/audio";
 
 export default function App() {
   const [gameState, setGameState] = useState<AdventureState | null>(null);
@@ -103,6 +107,11 @@ export default function App() {
         history: [],
         checkpoints: [],
         speedMode: setupData.speedMode,
+        health: 3,  // Retro attributes
+        coins: 0,
+        score: 0,
+        lives: 3,
+        world: "WORLD 1-1"
       };
 
       setGameState(initialState);
@@ -203,6 +212,97 @@ export default function App() {
       }
 
       const choiceData = await choiceRes.json();
+      const returnedText = (choiceData.scenario || "").toLowerCase();
+
+      // --- Retro Mario/Arcade Stats Engine ---
+      let deltaScore = 150 + Math.floor(Math.random() * 100);
+      let deltaCoins = 0;
+      let deltaHealth = 0;
+
+      // Scan scenario keywords for gold, treasures, coins
+      if (
+        returnedText.includes("coin") ||
+        returnedText.includes("gold") ||
+        returnedText.includes("treasure") ||
+        returnedText.includes("chest") ||
+        returnedText.includes("jewel") ||
+        returnedText.includes("credits") ||
+        returnedText.includes("bonus") ||
+        returnedText.includes("reward")
+      ) {
+        deltaCoins = returnedText.includes("treasure") || returnedText.includes("chest") ? 3 : 1;
+      }
+
+      // Scan scenario keywords for damage/healing
+      if (
+        returnedText.includes("damage") ||
+        returnedText.includes("hurt") ||
+        returnedText.includes("hit ") ||
+        returnedText.includes("hit.") ||
+        returnedText.includes("hit,") ||
+        returnedText.includes("wound") ||
+        returnedText.includes("trap") ||
+        returnedText.includes("fall") ||
+        returnedText.includes("pit") ||
+        returnedText.includes("failed") ||
+        returnedText.includes("spikes") ||
+        returnedText.includes("hazard") ||
+        returnedText.includes("lava") ||
+        returnedText.includes("monster strike") ||
+        returnedText.includes("attack") ||
+        returnedText.includes("lost")
+      ) {
+        deltaHealth = -1;
+      } else if (
+        returnedText.includes("healthy") ||
+        returnedText.includes("heal") ||
+        returnedText.includes("restore") ||
+        returnedText.includes("heart") ||
+        returnedText.includes("mushroom") ||
+        returnedText.includes("potion")
+      ) {
+        deltaHealth = 1;
+      }
+
+      let nextHealth = (gameState.health ?? 3) + deltaHealth;
+      let nextLives = gameState.lives ?? 3;
+      let nextCoins = (gameState.coins ?? 0) + deltaCoins;
+      const nextScore = (gameState.score ?? 0) + deltaScore;
+
+      // Ensure stats constraints
+      if (nextHealth <= 0) {
+        nextLives -= 1;
+        nextHealth = 3; // Reset health hearts upon death
+        if (nextLives <= 0) {
+          playBuzzerSound();
+        } else {
+          playHitSound();
+        }
+      } else {
+        if (deltaHealth < 0) {
+          playHitSound();
+        } else if (deltaHealth > 0) {
+          playPowerupSound();
+          nextHealth = Math.min(5, nextHealth);
+        }
+      }
+
+      if (deltaCoins > 0) {
+        playCoinSound();
+      }
+
+      // Coin 1UP mechanism: 10 coins gives 1UP for highly active gamification
+      if (nextCoins >= 10) {
+        nextCoins = nextCoins - 10;
+        nextLives += 1;
+        setTimeout(() => playPowerupSound(), 180);
+      }
+
+      // World level stage calculator based on milestones traversed
+      const milestones = updatedHistory.length;
+      const wId = 1 + Math.floor(milestones / 3);
+      const sId = 1 + (milestones % 3);
+      const nextWorld = `WORLD ${wId}-${sId}`;
 
       const nextState: AdventureState = {
         ...gameState,
@@ -213,14 +313,21 @@ export default function App() {
         imagePrompt: choiceData.imagePrompt || "",
         imageUrl: null, // Wipe old image while new gets rendered
         history: updatedHistory,
+        health: nextHealth,
+        coins: nextCoins,
+        score: nextScore,
+        lives: nextLives,
+        world: nextWorld
       };
 
       setGameState(nextState);
       setIsStoryLoading(false);
       setCustomChoiceText("");
 
-      // Trigger new visual rendering
-      triggerImageGeneration(choiceData.imagePrompt, gameState.imageSize, gameState.artStyle, nextState);
+      if (nextLives > 0) {
+        // Trigger new visual rendering
+        triggerImageGeneration(choiceData.imagePrompt, gameState.imageSize, gameState.artStyle, nextState);
+      }
     } catch (err: any) {
       console.error(err);
       setErrorMessage(`Choice system failed: ${err.message}. Try another option or rewrite.`);
@@ -252,6 +359,12 @@ export default function App() {
       imagePromptState: gameState.imagePrompt,
       optionsState: [...gameState.currentOptions],
       historyState: JSON.parse(JSON.stringify(gameState.history)),
+      // Retro checkpoint states
+      health: gameState.health ?? 3,
+      coins: gameState.coins ?? 0,
+      score: gameState.score ?? 0,
+      lives: gameState.lives ?? 3,
+      world: gameState.world ?? "WORLD 1-1"
     };
 
     setGameState((prev) => {
@@ -261,6 +374,7 @@ export default function App() {
         checkpoints: [...(prev.checkpoints || []), newCheckpoint],
       };
     });
+    playSuccessSound();
   };
 
   const handleRestoreCheckpoint = (id: string) => {
@@ -279,10 +393,17 @@ export default function App() {
         imagePrompt: cp.imagePromptState,
         currentOptions: [...cp.optionsState],
         history: JSON.parse(JSON.stringify(cp.historyState)),
+        // Rewind retro statuses
+        health: cp.health ?? prev.health,
+        coins: cp.coins ?? prev.coins,
+        score: cp.score ?? prev.score,
+        lives: Math.max(1, cp.lives ?? prev.lives), // Ensure they don't restore into immediate death
+        world: cp.world ?? prev.world
       };
     });
     setErrorMessage(null);
     setImageWarning(null);
+    playPowerupSound();
   };
 
   const handleDeleteCheckpoint = (id: string) => {
@@ -293,6 +414,7 @@ export default function App() {
         checkpoints: (prev.checkpoints || []).filter((c) => c.id !== id),
       };
     });
+    playHitSound();
   };
 
   // Save / Load / Clear campaign state from local storage
@@ -300,6 +422,7 @@ export default function App() {
     if (!gameState) return;
     localStorage.setItem("infinite_adventure_campaign_v2", JSON.stringify(gameState));
     setHasSavedGame(true);
+    playCoinSound();
   };
 
   const handleLoadCampaign = () => {
@@ -311,6 +434,7 @@ export default function App() {
       setIsPlaying(true);
       setErrorMessage(null);
       setImageWarning(null);
+      playPowerupSound();
     } catch (err) {
       console.error(err);
     }
@@ -377,7 +501,101 @@ export default function App() {
         ) : (
           /* PLAYING ARENA */
           gameState && (
-            <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            gameState.lives !== undefined && gameState.lives <= 0 ? (
+              <div className="max-w-md mx-auto my-12 bg-slate-950 border-4 border-red-600 rounded-3xl p-8 shadow-[0_0_30px_rgba(239,68,68,0.4)] text-center font-mono animate-fade-in w-full">
+                <div className="w-16 h-16 mx-auto mb-4 bg-red-950/40 rounded-full border border-red-500/30 flex items-center justify-center text-4xl animate-bounce">
+                  💀
+                </div>
+                <div className="text-red-500 text-5xl font-black tracking-widest uppercase mb-4 animate-pulse drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]">
+                  GAME OVER
+                </div>
+                <div className="text-slate-400 text-xs mb-6 uppercase tracking-wider">
+                  Your lives reached zero. Bowser or hazard got the best of you!
+                </div>
+                
+                <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl mb-6 text-left space-y-2">
+                  <div className="flex justify-between text-xs text-slate-400">
+                    <span>HERO RECORD:</span>
+                    <span className="text-yellow-400 font-bold">{gameState.characterName}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-slate-400">
+                    <span>FINAL SCORE:</span>
+                    <span className="text-slate-100 font-bold tracking-widest">{String(gameState.score || 0).padStart(6, '0')}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-slate-400">
+                    <span>COINS COLLECTED:</span>
+                    <span className="text-amber-400 font-bold">🪙 {gameState.coins}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-3.5">
+                  {(gameState.coins ?? 0) >= 3 ? (
+                    <button
+                      onClick={() => {
+                        setGameState({
+                          ...gameState,
+                          lives: 3,
+                          health: 3,
+                          coins: (gameState.coins ?? 0) - 3,
+                        });
+                        playPowerupSound();
+                      }}
+                      className="w-full bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-slate-950 font-black py-3 rounded-2xl text-xs uppercase cursor-pointer shadow-lg tracking-wider"
+                    >
+                      🪙 Spend 3 Coins to Continue! (3 Lives)
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setGameState({
+                          ...gameState,
+                          lives: 3,
+                          health: 3,
+                          coins: Math.max(0, gameState.coins ?? 0),
+                        });
+                        playPowerupSound();
+                      }}
+                      className="w-full bg-indigo-950 hover:bg-indigo-900 border border-cyan-500/50 text-cyan-400 hover:text-cyan-350 font-black py-3 rounded-2xl text-[11px] uppercase cursor-pointer tracking-wider transition shadow-[0_0_15px_rgba(6,182,212,0.15)] animate-pulse"
+                    >
+                      🪙 Free Arcade Insert Coin! (Revive stats)
+                    </button>
+                  )}
+
+                  {gameState.checkpoints && gameState.checkpoints.length > 0 ? (
+                    <div className="space-y-2 py-2">
+                      <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Or Rewind To Active Milestone:</div>
+                      <div className="max-h-36 overflow-y-auto space-y-1.5 scrollbar-thin">
+                        {gameState.checkpoints.map((cp) => (
+                          <button
+                            key={cp.id}
+                            onClick={() => handleRestoreCheckpoint(cp.id)}
+                            className="w-full bg-sky-950/20 hover:bg-sky-950/60 border border-sky-800/60 hover:border-sky-500 text-sky-400 hover:text-sky-300 p-2 rounded-xl text-[10px] font-bold flex justify-between items-center transition cursor-pointer"
+                          >
+                            <span>⏪ {cp.name}</span>
+                            <span className="text-[8px] font-normal tracking-tight opacity-70 font-mono">{cp.world}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[9px] text-slate-600 italic py-1">
+                      *No milestones bookmarked to rewind.
+                    </div>
+                  )}
+
+                  <button
+                    onClick={() => {
+                      setGameState(null);
+                      setIsPlaying(false);
+                    }}
+                    className="w-full bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800 py-2.5 rounded-2xl text-xs uppercase cursor-pointer transition font-bold"
+                  >
+                    💔 Restart Game Screen
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* LEFT SIDE: STORY & SCENARIOS DECK (8 Columns) */}
               <div className="lg:col-span-8 space-y-6">
                 
@@ -657,8 +875,9 @@ export default function App() {
               </div>
             </div>
           )
-        )}
-      </main>
+        )
+      )}
+    </main>
 
       {/* COMPANION FOOTER FOOTNOTES */}
       <footer className="border-t border-slate-900 bg-slate-950/80 p-5 mt-10 text-center text-slate-600 text-[10px] select-none uppercase tracking-widest font-mono">

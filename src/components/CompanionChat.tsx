@@ -15,7 +15,21 @@ export default function CompanionChat({ gameState }: CompanionChatProps) {
   // Determine dynamic companion profile name and greeting
   const getCompanionProfile = () => {
     const settingLower = (gameState?.setting || "").toLowerCase();
-    if (settingLower.includes("fantasy")) {
+    if (settingLower.includes("mushroom") || settingLower.includes("mario")) {
+      return {
+        name: "Toadstool Guide",
+        title: "Mushroom Caretaker",
+        avatar: "🍄",
+        greeting: "Thank goodness you are here! Our golden coins are scattered across World 1-1, and Bowser's minions are hiding under obstacles. Ask me any tips to bypass blocks, find fire-flower upgrades, or defeat boss monsters!",
+      };
+    } else if (settingLower.includes("grid") || settingLower.includes("neon") || settingLower.includes("vapor")) {
+      return {
+        name: "Chiptune Bot",
+        title: "8-Bit sound module",
+        avatar: "👾",
+        greeting: "PING! Retro synth diagnostics: [OK]. Frequency modulation: [CHIP-TUNE]. Grounding arcade matrix loaded. Send any query for cheat-code bypasses or structural map coordinates!",
+      }
+    } else if (settingLower.includes("fantasy")) {
       return {
         name: "Eldrin the Wise",
         title: "Wizard Companion",

@@ -24,6 +24,12 @@ export interface SavedCheckpoint {
   imagePromptState: string;
   optionsState: string[];
   historyState: StateHistoryItem[];
+  // Retro statuses
+  health: number;
+  coins: number;
+  score: number;
+  lives: number;
+  world: string;
 }
 
 export interface AdventureState {
@@ -42,6 +48,12 @@ export interface AdventureState {
   history: StateHistoryItem[];
   checkpoints: SavedCheckpoint[];
   speedMode: "instant" | "vivid";
+  // Retro statuses
+  health: number;
+  coins: number;
+  score: number;
+  lives: number;
+  world: string;
 }
 
 export interface ChatMessage {

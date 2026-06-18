@@ -22,9 +22,12 @@ import {
   Users,
   Eye,
   Camera,
-  Layers
+  Layers,
+  Heart,
+  Gamepad
 } from "lucide-react";
 import { AdventureState, SavedCheckpoint } from "../types";
+import { playCoinSound, playJumpSound, playPowerupSound, playHitSound, playSuccessSound } from "../utils/audio";
 
 interface SidebarTrackerProps {
   gameState: AdventureState;
@@ -84,7 +87,12 @@ export default function SidebarTracker({
     currentQuest,
     imageSize,
     speedMode,
-    checkpoints
+    checkpoints,
+    health = 3,
+    coins = 0,
+    score = 0,
+    lives = 3,
+    world = "WORLD 1-1"
   } = gameState;
 
   const [checkpointName, setCheckpointName] = useState("");
@@ -94,6 +102,28 @@ export default function SidebarTracker({
     const name = checkpointName.trim() || `Milestone ${checkpoints.length + 1}`;
     onCreateCheckpoint(name);
     setCheckpointName("");
+    playSuccessSound();
+  };
+
+  const padNum = (num: number, size: number) => {
+    return String(num || 0).padStart(size, "0");
+  };
+
+  const renderHearts = (hp: number) => {
+    const hearts = [];
+    const maxHearts = 5;
+    for (let i = 1; i <= maxHearts; i++) {
+      if (i <= hp) {
+        hearts.push(
+          <Heart key={i} className="w-4.5 h-4.5 text-red-500 fill-red-500 drop-shadow-[0_0_4px_rgba(239,68,68,0.5)] animate-pulse inline-block" />
+        );
+      } else {
+        hearts.push(
+          <Heart key={i} className="w-4.5 h-4.5 text-slate-700 fill-none inline-block opacity-40" />
+        );
+      }
+    }
+    return <div className="flex gap-1 items-center">{hearts}</div>;
   };
 
   // Convert stats to helper display lists
@@ -107,6 +137,46 @@ export default function SidebarTracker({
   return (
     <aside id="sidebar-tracker" className="w-full lg:w-80 flex flex-col gap-5 font-sans">
       
+      {/* RETRO MARIO STYLE SCOREBOARD OVERLAY */}
+      <div className="bg-slate-950 border-2 border-slate-800 rounded-2xl p-4 font-mono shadow-[inset_0_0_15px_rgba(0,0,0,0.9)] border-red-500/20 text-slate-100">
+        <div className="text-center font-bold text-[10px] uppercase tracking-wider text-red-500 mb-2 select-none flex items-center justify-center gap-1.5">
+          <Gamepad className="w-3.5 h-3.5 animate-pulse text-red-500" />
+          <span>🕹️ RETRO STATUS CONSOLE 🕹️</span>
+        </div>
+        <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-xs border-b border-slate-850 pb-3 mb-3">
+          <div>
+            <div className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">HERO</div>
+            <div className="text-yellow-400 font-extrabold tracking-wide uppercase truncate">{characterName}</div>
+          </div>
+          <div>
+            <div className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">WORLD STAGE</div>
+            <div className="text-emerald-400 font-extrabold tracking-widest uppercase">{world}</div>
+          </div>
+          <div>
+            <div className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">SCOREBOARD</div>
+            <div className="text-slate-100 font-black tracking-widest text-sm">{padNum(score, 6)}</div>
+          </div>
+          <div>
+            <div className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">COINS BANK</div>
+            <div className="text-amber-400 font-black tracking-wider text-sm flex items-center gap-1">
+              <span className="animate-bounce inline-block text-[11px]">🪙</span> x{padNum(coins, 2)}
+            </div>
+          </div>
+        </div>
+        <div className="space-y-1.5 pt-0.5">
+          <div className="flex justify-between items-center text-[10px]">
+            <span className="text-slate-500 font-bold uppercase">REMAINING LIVES</span>
+            <span className="text-amber-500 font-black tracking-wide flex items-center gap-1 font-mono">
+              👾 x{padNum(lives, 2)}
+            </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-slate-500 text-[10px] font-bold uppercase">HEARTS METER</span>
+            {renderHearts(health)}
+          </div>
+        </div>
+      </div>
+
       {/* 1. HERO SHEET PROFILE & ATTRS */}
       <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 shadow-lg backdrop-blur-sm space-y-4">
         <div className="flex items-center gap-3 border-b border-slate-800 pb-3">

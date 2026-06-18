@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Sparkles, Swords, Compass, Sliders, Play, Shield, Zap, User, Plus, Minus, Wand, Eye, Award } from "lucide-react";
+import { Sparkles, Swords, Compass, Sliders, Play, Shield, Zap, User, Plus, Minus, Wand, Eye, Award, Gamepad2, Coins, Flame } from "lucide-react";
 import { CharacterAttributes } from "../types";
+import { playCoinSound, playJumpSound, playPowerupSound, playHitSound } from "../utils/audio";
 
 interface GameSetupProps {
   onStart: (setupData: {
@@ -16,91 +17,90 @@ interface GameSetupProps {
 
 const SETTING_PRESETS = [
   {
-    id: "fantasy",
-    name: "Eldritch High Fantasy",
-    desc: "Ancient dragons, forgotten magical spells, and towering runic ruins.",
-    icon: Swords,
-    color: "from-amber-500/20 to-orange-600/20 border-orange-500/30 text-amber-300",
+    id: "mushroom",
+    name: "Classic Retro Mushroom Kingdom",
+    desc: "Floating golden blocks, brick barriers, green subterranean pipes, and red-capped mushroom flora.",
+    icon: Flame,
+    color: "from-red-500/20 to-orange-600/20 border-red-500/30 text-red-400",
   },
   {
-    id: "cyberpunk",
-    name: "Retro Cyberpunk 2088",
-    desc: "Neon-dotted sky-high megacities, cybernetic netrun, and rogue artificial spirits.",
+    id: "vapor",
+    name: "8-Bit Neon Cyber-Grid Arena",
+    desc: "A pulsing grid populated by glowing digital sprites, retro arcade chips, and synthetic barriers.",
     icon: Zap,
     color: "from-fuchsia-500/20 to-purple-600/20 border-fuchsia-500/30 text-fuchsia-300",
   },
   {
-    id: "spacemystery",
-    name: "Deep Space Frontier",
-    desc: "Rogue derelict spacecrafts, planetary research anomalies, and distant stars stargate.",
-    icon: Compass,
-    color: "from-blue-500/20 to-indigo-600/20 border-blue-500/30 text-blue-300",
+    id: "vamp",
+    name: "Classic Vampire's Pixel Castle",
+    desc: "Moody candlelit dungeons, stone platforms, iron bats, and hidden wall-turkey bonuses.",
+    icon: Swords,
+    color: "from-purple-500/20 to-slate-900 border-purple-500/30 text-purple-300",
   },
   {
-    id: "noir",
-    name: "Noir Detective 1940s",
-    desc: "Rain-slicked cobblestones, smoky neon bars, and deep conspiracies.",
-    icon: Shield,
-    color: "from-slate-500/20 to-zinc-600/20 border-zinc-500/30 text-zinc-300",
+    id: "stardust",
+    name: "Cosmic Star Gravity Galaxy",
+    desc: "Nebulous asteroid platform orbits, gravity loops, starry cosmic launchers, and stardust rewards.",
+    icon: Compass,
+    color: "from-blue-500/20 to-indigo-600/20 border-blue-500/30 text-blue-300",
   },
 ];
 
 const ART_STYLE_PRESETS = [
-  { name: "Ghibli Watercolor", desc: "Whimsical, soft textures, natural landscapes" },
-  { name: "16-Bit Pixel Art", desc: "Retro retro-isometric arcade style with clean color palette" },
-  { name: "Cinematic Dark Fantasy", desc: "High-contrast shadows, grim atmosphere, photorealistic detail" },
-  { name: "Prismatic Retro-Anime", desc: "Neon gradients, classic 80s anime visual motifs" },
-  { name: "Gothic Black Ink Sketch", desc: "Hand-drawn crosshatching, dark stark details" },
+  { name: "16-Bit Pixel Art", desc: "Retro isometric arcade sprite style with high-contrast color palette" },
+  { name: "Retro 8-Bit NES Sprite", desc: "Classic scanline CRT rendering, vivid pixel bricks, dithered shading" },
+  { name: "Super Handdrawn Ghibli Anime", desc: "Soft gorgeous watercolors combined with whimsical fantasy line-art" },
+  { name: "Arcade Vaporwave Cabinet", desc: "High contrast neon gradients, bright cyan & magenta visual overlays" },
 ];
 
 const ARCHETYPE_PRESETS = [
   {
-    name: "Vanguard / Warrior",
-    desc: "High durability and physical might. Perfect for smashing obstacles.",
-    stats: { strength: 8, intelligence: 2, agility: 3, charisma: 2 },
-    details: "Dressed in sturdy medieval chainmail, carrying a heavy battle iron-guard plate, short brown hair and a rugged battle-scarred expression",
+    name: "8-Bit Jump Plumber",
+    desc: "Master of superb leg jumps, brick shattering, and fire-flower bolt throws.",
+    stats: { strength: 7, intelligence: 3, agility: 8, charisma: 2 },
+    details: "Dressed in bright red overalls and a matching red cap, sporting a thick luxurious mustache, white gloves, and friendly blue eyes, all rendered in classic 16-bit scanline style",
   },
   {
-    name: "Spellweaver / Mage",
-    desc: "Master of mystical arcane sciences, cosmic decrypts, and ancient lore.",
-    stats: { strength: 2, intelligence: 8, agility: 2, charisma: 3 },
-    details: "Wearing elegant hooded deep-sapphire velvet robes embroidered with silver ley-line runes, holding a glowing crystal catalyst, hazel eyes",
+    name: "Princess Scepter Sorceress",
+    desc: "Royal levitator, can floating-hover across canyons and cast protective spells.",
+    stats: { strength: 2, intelligence: 8, agility: 3, charisma: 7 },
+    details: "Adorned in a gorgeous pink royal fantasy dress, wearing a tiny gold crown, blonde locks of hair, wielding a heart-topped magical star rod",
   },
   {
-    name: "Infiltrator / Rogue",
-    desc: "Deft shadow acrobat. Excels in lockpicking, covert bypass, and precision strikes.",
-    stats: { strength: 3, intelligence: 3, agility: 8, charisma: 1 },
-    details: "Concealed in a dark leather hooded cowl with shadow-cloaked face, equipped with visual active tactical goggles and utility belts",
+    name: "Saddle Dino Companion",
+    desc: "Speedy helper. Eats obstacles with extended tongue and double-jumps with ease.",
+    stats: { strength: 8, intelligence: 2, agility: 7, charisma: 3 },
+    details: "A happy green saddle-bearing dinosaur with a pale white stomach, happy cheeks, orange spine-ridges, and cute boots",
   },
   {
-    name: "Diplomat / Envoy",
-    desc: "Charismatic leader capable of charming, bartering, and negotiating paths.",
-    stats: { strength: 2, intelligence: 3, agility: 2, charisma: 8 },
-    details: "Adorned in luxurious gold-trimmed royal silk attire, exhibiting a confident and charming smile, well-groomed neat hair",
+    name: "Chiptune Hacker Rogue",
+    desc: "Glitches level collision, uncovers hidden warp-whistles, and disables trap nodes.",
+    stats: { strength: 3, intelligence: 8, agility: 5, charisma: 4 },
+    details: "Shrouded in a hooded neon-green circuit mesh pattern vest, sporting pixel-art visual HUD goggles, holding a retro glowing key card",
   },
 ];
 
 export default function GameSetup({ onStart, isLoading }: GameSetupProps) {
-  const [characterName, setCharacterName] = useState("Vaelen");
+  const [characterName, setCharacterName] = useState("Jumpman J.");
   
   // Class Customizer
-  const [selectedArchetype, setSelectedArchetype] = useState("Vanguard / Warrior");
-  const [strength, setStrength] = useState(8);
-  const [intelligence, setIntelligence] = useState(2);
-  const [agility, setAgility] = useState(3);
+  const [selectedArchetype, setSelectedArchetype] = useState("8-Bit Jump Plumber");
+  const [strength, setStrength] = useState(7);
+  const [intelligence, setIntelligence] = useState(3);
+  const [agility, setAgility] = useState(8);
   const [charisma, setCharisma] = useState(2);
   const [availablePoints, setAvailablePoints] = useState(5);
   
   // Appearance
-  const [visualDetails, setVisualDetails] = useState("Dressed in sturdy medieval chainmail, carrying a heavy battle iron-guard plate, short brown hair and a rugged battle-scarred expression");
+  const [visualDetails, setVisualDetails] = useState("Dressed in bright red overalls and a matching red cap, sporting a thick luxurious mustache, white gloves, and friendly blue eyes, all rendered in classic 16-bit scanline style");
 
   // Settings Presets
-  const [selectedSetting, setSelectedSetting] = useState("Eldritch High Fantasy");
+  const [selectedSetting, setSelectedSetting] = useState("Classic Retro Mushroom Kingdom");
   const [customSetting, setCustomSetting] = useState("");
   const [isCustomSettingMode, setIsCustomSettingMode] = useState(false);
 
   // Art presets
-  const [selectedArtStyle, setSelectedArtStyle] = useState("Ghibli Watercolor");
+  const [selectedArtStyle, setSelectedArtStyle] = useState("16-Bit Pixel Art");
   const [customArtStyle, setCustomArtStyle] = useState("");
   const [isCustomArtMode, setIsCustomArtMode] = useState(false);
 
@@ -118,11 +118,15 @@ export default function GameSetup({ onStart, isLoading }: GameSetupProps) {
       setCharisma(arch.stats.charisma);
       setVisualDetails(arch.details);
       setAvailablePoints(5); // resetting available points back for custom fine-tuning
+      playPowerupSound();
     }
   };
 
   const handleStatChange = (stat: "str" | "int" | "agi" | "cha", delta: number) => {
-    if (delta > 0 && availablePoints <= 0) return;
+    if (delta > 0 && availablePoints <= 0) {
+      playHitSound();
+      return;
+    }
     
     if (stat === "str") {
       if (strength + delta < 1) return;
@@ -138,17 +142,19 @@ export default function GameSetup({ onStart, isLoading }: GameSetupProps) {
       setCharisma(charisma + delta);
     }
     setAvailablePoints(availablePoints - delta);
+    playCoinSound();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    playJumpSound();
     const finalSetting = isCustomSettingMode ? customSetting.trim() : selectedSetting;
     const finalArtStyle = isCustomArtMode ? customArtStyle.trim() : selectedArtStyle;
 
     onStart({
-      characterName: characterName.trim() || "Adventurer",
-      setting: finalSetting || "High Fantasy",
-      artStyle: finalArtStyle || "Watercolor",
+      characterName: characterName.trim() || "Jumpman J.",
+      setting: finalSetting || "Classic Retro Mushroom Kingdom",
+      artStyle: finalArtStyle || "16-Bit Pixel Art",
       imageSize,
       speedMode,
       attributes: {
@@ -157,22 +163,29 @@ export default function GameSetup({ onStart, isLoading }: GameSetupProps) {
         intelligence,
         agility,
         charisma,
-        visualDetails: visualDetails.trim() || "Wearing standard nomad travelling gear",
+        visualDetails: visualDetails.trim() || "Wearing classic adventurer overall gears",
       }
     });
   };
 
   return (
     <div id="setup-container" className="max-w-4xl mx-auto py-6 px-4 sm:px-6">
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center justify-center p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl mb-3 text-amber-400">
-          <Sparkles className="w-7 h-7 animate-pulse" />
+      <div className="text-center mb-8 relative">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-red-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="inline-flex items-center justify-center p-3 bg-red-500/15 border-2 border-red-500/50 rounded-2xl mb-3 text-red-400 shadow-[0_0_15px_rgba(239,68,68,0.3)] animate-bounce">
+          <Gamepad2 className="w-8 h-8" />
         </div>
-        <h1 className="text-4xl sm:text-5xl font-sans font-bold tracking-tight text-slate-100 bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
-          INFINITE ADVENTURE
+        <div className="font-mono text-xs uppercase tracking-widest text-amber-500 font-bold bg-amber-950/40 border border-amber-500/20 px-3 py-1 rounded-full inline-block mb-3">
+          Press Start to Spawn
+        </div>
+        <h1 className="text-4xl sm:text-6xl font-sans font-black tracking-tighter text-slate-100 bg-gradient-to-b from-yellow-300 via-amber-400 to-red-600 bg-clip-text text-transparent uppercase drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+          ★ SUPER INFINITE ★
         </h1>
-        <p className="text-slate-400 mt-2 text-md font-sans">
-          Forge a tailored protagonist, allocate stats, and craft a limitless storyline path.
+        <div className="text-md sm:text-xl font-mono text-red-500 tracking-wider uppercase font-bold mt-1 shadow-sm">
+          -- ARCADE ADVENTURE SAGA --
+        </div>
+        <p className="text-slate-400 mt-2 text-md font-sans max-w-lg mx-auto">
+          Allocate your hero attributes, choose an iconic world setting, and jump into an endless branching quest odyssey!
         </p>
       </div>
 
